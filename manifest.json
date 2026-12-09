@@ -1,16 +1,16 @@
 {
-  "name": "轻简备忘录",
-  "short_name": "备忘录",
-  "description": "记下要做的事，做完点一下卡片就销毁",
+  "name": "日常计划备忘录",
+  "short_name": "计划备忘",
+  "description": "四栏计划/备忘/统计/设置，日常安排一站式管理",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#e8f4fb",
-  "theme_color": "#3fbfa8",
+  "background_color": "#eef1fe",
+  "theme_color": "#4f46e5",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

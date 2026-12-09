@@ -1,11 +1,12 @@
-/* 轻简备忘录 Service Worker · 缓存代号 jianjian-memo-v2 */
-const CACHE = 'jianjian-memo-v2';
+/* 日常计划备忘录 Service Worker · 缓存代号 daily-hub-v1 */
+const CACHE = 'daily-hub-v1';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './icon-512-maskable.png'
 ];
 
 self.addEventListener('install', (e) => {
