@@ -1,5 +1,5 @@
-/* 日常计划备忘录 Service Worker · 缓存代号 daily-hub-v2 */
-const CACHE = 'daily-hub-v2';
+/* 日常计划备忘录 Service Worker · 缓存代号 daily-hub-v3 */
+const CACHE = 'daily-hub-v3';
 const ASSETS = [
   './',
   './index.html',

@@ -105,6 +105,18 @@
   .colhead .cicon.ok svg { stroke: #10b981; }
   .colhead .colcnt { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #4f46e5; background: #eef2ff; border-radius: 999px; padding: 2px 9px; }
   .cards { display: flex; flex-direction: column; gap: 10px; }
+  /* 左滑删除 */
+  .swipe { position: relative; border-radius: 16px; overflow: hidden; touch-action: pan-y; }
+  .swipe .card { position: relative; z-index: 1; touch-action: pan-y; }
+  .swipe-del {
+    position: absolute; top: 0; right: 0; width: 76px; height: 100%;
+    border: none; cursor: pointer; padding: 0;
+    background: linear-gradient(135deg, #f87171, #ef4444);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .15s ease;
+  }
+  .swipe.del-show .swipe-del { opacity: 1; pointer-events: auto; }
+  .swipe-del svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .card {
     border-radius: 16px; padding: 13px 15px;
     background: rgba(255,255,255,0.92);
@@ -290,6 +302,15 @@
     opacity: 0; pointer-events: none; transition: all .25s ease; max-width: 80vw;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .undo {
+    position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%) translateY(20px); z-index: 81;
+    background: rgba(30,41,59,0.92); color: #fff; font-size: 13.5px; padding: 10px 16px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: all .25s ease; max-width: 86vw;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .undo.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  .undo .u-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .undo .u-btn { border: none; background: none; color: #a78bfa; font-size: 13.5px; font-weight: 800; cursor: pointer; padding: 2px 4px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -335,7 +356,7 @@
   </div>
   <div class="hint">
     <svg viewBox="0 0 24 24"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></svg>
-    长按任务卡片可拖动排序
+    长按任务卡片可拖动排序 · 往左滑可删除
   </div>
   <div class="cols">
     <div class="col">
@@ -413,7 +434,7 @@
     <div class="id-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8.5 15.5l2.5 2.5 5-5"/></svg></div>
     <div class="id-main">
       <div class="id-name">日常计划备忘录</div>
-      <div class="id-ver">版本 <span class="ver" id="verText">v2.6</span></div>
+      <div class="id-ver">版本 <span class="ver" id="verText">v2.7</span></div>
     </div>
   </div>
   <div class="cardbox setrow" id="cardTemplate" style="cursor:pointer">
@@ -491,6 +512,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="undo" id="undoToast"><span class="u-msg"></span><button class="u-btn" type="button">撤销</button></div>
 
 <script>
 (function () {
@@ -504,7 +526,7 @@
     lastTouchEnd = now;
   }, { passive: false });
 
-  var VERSION = 'v2.6';
+  var VERSION = 'v2.7';
   var KEY = 'daily-hub-v2';
   var state = { plans: {}, template: [], templateApplied: {}, memos: [], reviews: {} };
   try {
@@ -586,6 +608,7 @@
   }
 
   function renderPlan() {
+    openSwipe = null;
     ensureTemplate(selDate);
     var isToday = selDate === todayStr();
     document.getElementById('datePillText').textContent = dateLabel(selDate) + (isToday ? ' · 今天' : '');
@@ -617,21 +640,113 @@
       return;
     }
     items.forEach(function (item) {
+      var wrap = document.createElement('div');
+      wrap.className = 'swipe';
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'swipe-del'; del.setAttribute('aria-label', '删除');
+      del.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 7"/></svg>';
+      wrap.appendChild(del);
       var card = document.createElement('div');
       card.className = 'card' + (item.done ? ' done' : '');
       var t = document.createElement('div');
       t.className = 'text';
       t.textContent = item.text;
       card.appendChild(t);
+      wrap.appendChild(card);
       card.addEventListener('click', function () {
         if (justDragged) return;
+        if (card.__swiped) { card.__swiped = false; return; }
+        if (openSwipe && openSwipe !== card) { closeOpenSwipe(); return; }
+        if (openSwipe === card) { closeOpenSwipe(); return; }
         var arr = state.plans[dateStr] || [];
         var it = arr.find(function (x) { return x.id === item.id; });
         if (it) { it.done = !it.done; save(); renderPlan(); }
       });
       attachSort(card, dateStr, !!item.done, item.id);
-      box.appendChild(card);
+      attachSwipe(card, dateStr, item.id);
+      box.appendChild(wrap);
     });
+  }
+
+  /* ---------- 左滑删除 ---------- */
+  var openSwipe = null;
+  var DELW = 76;
+  function closeOpenSwipe() {
+    if (!openSwipe) return;
+    openSwipe.classList.remove('no-anim');
+    openSwipe.style.transform = '';
+    openSwipe.parentNode.classList.remove('del-show');
+    openSwipe.__swipeOpen = false;
+    openSwipe = null;
+  }
+  function attachSwipe(card, dateStr, id) {
+    var wrap = card.parentNode;
+    var sx = 0, sy = 0, base = 0, cur = 0, active = false, horiz = null, pid = null;
+    function setX(x, anim) {
+      card.classList.toggle('no-anim', !anim);
+      card.style.transform = x ? 'translateX(' + x + 'px)' : '';
+      wrap.classList.toggle('del-show', x < 0);
+      cur = x;
+    }
+    card.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (card.__sortDragging) return;
+      pid = e.pointerId; sx = e.clientX; sy = e.clientY; base = cur; active = true; horiz = null;
+    });
+    card.addEventListener('pointermove', function (e) {
+      if (!active || e.pointerId !== pid) return;
+      if (card.__sortDragging) { active = false; return; }
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (horiz === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        horiz = Math.abs(dx) > Math.abs(dy);
+        if (horiz) {
+          if (card.__cancelPress) card.__cancelPress();
+          if (openSwipe && openSwipe !== card) closeOpenSwipe();
+          card.__swiped = true;
+        }
+      }
+      if (!horiz) return;
+      e.preventDefault();
+      setX(Math.max(-DELW, Math.min(0, base + dx)), false);
+    });
+    card.addEventListener('pointerup', function (e) {
+      if (!active || e.pointerId !== pid) return;
+      active = false;
+      if (!horiz) return;
+      var open = cur < -DELW / 2;
+      setX(open ? -DELW : 0, true);
+      if (open) { openSwipe = card; card.__swipeOpen = true; }
+    });
+    card.addEventListener('pointercancel', function (e) {
+      if (active && e.pointerId === pid) { active = false; horiz = null; }
+    });
+    wrap.querySelector('.swipe-del').addEventListener('click', function () {
+      deletePlanItem(dateStr, id);
+    });
+  }
+  function deletePlanItem(dateStr, id) {
+    var arr = state.plans[dateStr] || [];
+    var idx = -1;
+    arr.forEach(function (x, i) { if (x.id === id) idx = i; });
+    if (idx < 0) return;
+    var removed = arr.splice(idx, 1)[0];
+    save(); renderPlan();
+    var label = removed.text.length > 12 ? removed.text.slice(0, 12) + '…' : removed.text;
+    showUndo('已删除「' + label + '」', function () {
+      var a = state.plans[dateStr] || (state.plans[dateStr] = []);
+      a.splice(Math.min(idx, a.length), 0, removed);
+      save(); renderPlan();
+    });
+  }
+  var undoTimer = null;
+  function showUndo(msg, fn) {
+    var el = document.getElementById('undoToast');
+    el.querySelector('.u-msg').textContent = msg;
+    el.querySelector('.u-btn').onclick = function () { fn(); el.classList.remove('show'); };
+    el.classList.add('show');
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(function () { el.classList.remove('show'); }, 4500);
   }
 
   /* ---------- 长按拖动排序 ---------- */
@@ -656,16 +771,19 @@
     var cardsEls = [], centers = [], origIdx = 0, visIdx = 0, slotH = 0;
 
     function colCards() {
-      return Array.prototype.slice.call(card.parentNode.children)
-        .filter(function (el) { return el.classList.contains('card'); });
+      return Array.prototype.slice.call(card.parentNode.parentNode.children)
+        .filter(function (el) { return el.classList.contains('swipe'); })
+        .map(function (el) { return el.querySelector('.card'); });
     }
     function endDrag() {
       clearTimeout(pressTimer); pressTimer = null;
       if (!dragging) return;
       dragging = false;
+      card.__sortDragging = false;
       var shifts = visIdx - origIdx;
       card.classList.remove('dragging', 'no-anim');
       card.style.transform = '';
+      card.parentNode.style.overflow = '';
       cardsEls.forEach(function (el) { if (el !== card) el.style.transform = ''; });
       if (shifts !== 0) reorderColumn(dateStr, doneStatus, id, shifts);
       renderPlan();
@@ -678,6 +796,8 @@
       pressTimer = setTimeout(function () {
         dragging = true;
         justDragged = true;
+        card.__sortDragging = true;
+        if (openSwipe) closeOpenSwipe();
         cardsEls = colCards();
         origIdx = cardsEls.indexOf(card);
         visIdx = origIdx;
@@ -690,9 +810,12 @@
           return r.top + r.height / 2;
         });
         card.classList.add('dragging', 'no-anim');
+        card.parentNode.style.overflow = 'visible';
         if (navigator.vibrate) navigator.vibrate(10);
       }, 300);
     }, { passive: true });
+
+    card.__cancelPress = function () { clearTimeout(pressTimer); pressTimer = null; };
 
     card.addEventListener('touchmove', function (e) {
       if (!dragging) {
