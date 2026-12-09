@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>日常计划备忘录</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="计划备忘">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -434,7 +439,7 @@
     <div class="id-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8.5 15.5l2.5 2.5 5-5"/></svg></div>
     <div class="id-main">
       <div class="id-name">日常计划备忘录</div>
-      <div class="id-ver">版本 <span class="ver" id="verText">v2.7</span></div>
+      <div class="id-ver">版本 <span class="ver" id="verText">v2.8</span></div>
     </div>
   </div>
   <div class="cardbox setrow" id="cardTemplate" style="cursor:pointer">
@@ -526,7 +531,7 @@
     lastTouchEnd = now;
   }, { passive: false });
 
-  var VERSION = 'v2.7';
+  var VERSION = 'v2.8';
   var KEY = 'daily-hub-v2';
   var state = { plans: {}, template: [], templateApplied: {}, memos: [], reviews: {} };
   try {
@@ -1175,6 +1180,26 @@
   renderPlan();
   renderMemos();
   updateTplDesc();
+})();
+</script>
+<script>
+/* PWA 更新：注册 Service Worker，打开/回前台时检查新版本，有新版自动刷新 */
+(function(){
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+  var refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if (refreshing) return;
+    if (!navigator.serviceWorker.controller) { refreshing = true; return; }
+    refreshing = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
+    reg.update().catch(function(){});
+    document.addEventListener('visibilitychange', function(){
+      if (document.visibilityState === 'visible') reg.update().catch(function(){});
+    });
+  }).catch(function(){});
 })();
 </script>
 </body>
