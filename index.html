@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3fbfa8">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>轻简备忘录</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(160deg, #dff3f0 0%, #e8f4fb 35%, #f3ecfa 70%, #fdf0ec 100%);
+    background-attachment: fixed;
+    color: #2b3a3a;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .wrap {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 28px 16px 48px;
+  }
+  header { margin-bottom: 20px; }
+  header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1f6f63;
+    letter-spacing: 1px;
+  }
+  header p {
+    margin-top: 4px;
+    font-size: 13px;
+    color: #7a9490;
+  }
+  .input-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .input-bar input {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    border: none;
+    outline: none;
+    border-radius: 16px;
+    padding: 0 18px;
+    font-size: 16px;
+    color: #2b3a3a;
+    background: rgba(255,255,255,0.65);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 4px 18px rgba(80,140,130,0.10), inset 0 0 0 1px rgba(255,255,255,0.6);
+  }
+  .input-bar input::placeholder { color: #a3b8b4; }
+  .input-bar input:focus {
+    box-shadow: 0 4px 20px rgba(60,160,140,0.18), inset 0 0 0 1.5px rgba(60,180,150,0.45);
+  }
+  .input-bar button {
+    height: 48px;
+    padding: 0 22px;
+    border: none;
+    border-radius: 16px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, #3fbfa8, #5aa7e0);
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(63,191,168,0.30);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .input-bar button:active { transform: scale(0.96); }
+  .empty {
+    text-align: center;
+    color: #9ab3ae;
+    font-size: 14px;
+    padding: 48px 0 20px;
+  }
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    position: relative;
+    border-radius: 18px;
+    padding: 15px 18px 15px 18px;
+    background: rgba(255,255,255,0.55);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 6px 20px rgba(80,140,130,0.12), inset 0 0 0 1px rgba(255,255,255,0.65);
+    cursor: pointer;
+    user-select: none;
+    transition: transform .15s ease, opacity .25s ease, box-shadow .15s ease;
+  }
+  .card:active { transform: scale(0.975); }
+  .card .time {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #3fa08e;
+    letter-spacing: 0.5px;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card .time::before {
+    content: "";
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3fbfa8, #5aa7e0);
+    flex: none;
+  }
+  .card .text {
+    font-size: 16.5px;
+    line-height: 1.5;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .card .hint {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: #a9bcb8;
+  }
+  .card.destroying {
+    opacity: 0;
+    transform: scale(0.85);
+    transition: transform .28s ease, opacity .28s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card, .input-bar button { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>轻简备忘录</h1>
+    <p>记下要做的事，做完点一下卡片就销毁</p>
+  </header>
+  <div class="input-bar">
+    <input id="input" type="text" placeholder="记点什么，比如：下午两点买菜" autocomplete="off">
+    <button id="addBtn" type="button">记下</button>
+  </div>
+  <div class="cards" id="cards"></div>
+  <div class="empty" id="empty" hidden>还没有备忘，记一条吧</div>
+</div>
+<script>
+(function () {
+  var KEY = 'jianjian-memo-v1';
+  var list = [];
+  try { list = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { list = []; }
+
+  var cardsEl = document.getElementById('cards');
+  var emptyEl = document.getElementById('empty');
+  var inputEl = document.getElementById('input');
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    var now = new Date();
+    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (sameDay) return hm;
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function render() {
+    cardsEl.innerHTML = '';
+    emptyEl.hidden = list.length > 0;
+    list.forEach(function (item, idx) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-label', '备忘：' + item.text + '，点击销毁');
+
+      var time = document.createElement('div');
+      time.className = 'time';
+      time.textContent = fmtTime(item.ts);
+
+      var text = document.createElement('div');
+      text.className = 'text';
+      text.textContent = item.text;
+
+      var hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = '点一下销毁';
+
+      card.appendChild(time);
+      card.appendChild(text);
+      card.appendChild(hint);
+
+      function destroy() {
+        card.classList.add('destroying');
+        setTimeout(function () {
+          list.splice(idx, 1);
+          save();
+          render();
+        }, 280);
+      }
+      card.addEventListener('click', destroy);
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); destroy(); }
+      });
+      cardsEl.appendChild(card);
+    });
+  }
+
+  function add() {
+    var text = inputEl.value.trim();
+    if (!text) { inputEl.focus(); return; }
+    list.unshift({ text: text, ts: Date.now() });
+    save();
+    inputEl.value = '';
+    inputEl.focus();
+    render();
+  }
+
+  document.getElementById('addBtn').addEventListener('click', add);
+  inputEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') add();
+  });
+
+  render();
+})();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
