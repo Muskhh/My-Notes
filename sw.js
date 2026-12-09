@@ -1,11 +1,11 @@
-/* 轻简备忘录 Service Worker · 缓存代号 jianjian-memo-v1 */
-const CACHE = 'jianjian-memo-v1';
+/* 轻简备忘录 Service Worker · 缓存代号 jianjian-memo-v2 */
+const CACHE = 'jianjian-memo-v2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (e) => {
