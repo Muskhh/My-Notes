@@ -439,7 +439,7 @@
     <div class="id-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8.5 15.5l2.5 2.5 5-5"/></svg></div>
     <div class="id-main">
       <div class="id-name">日常计划备忘录</div>
-      <div class="id-ver">版本 <span class="ver" id="verText">v2.8</span></div>
+      <div class="id-ver">版本 <span class="ver" id="verText">v2.9</span></div>
     </div>
   </div>
   <div class="cardbox setrow" id="cardTemplate" style="cursor:pointer">
@@ -531,7 +531,7 @@
     lastTouchEnd = now;
   }, { passive: false });
 
-  var VERSION = 'v2.8';
+  var VERSION = 'v2.9';
   var KEY = 'daily-hub-v2';
   var state = { plans: {}, template: [], templateApplied: {}, memos: [], reviews: {} };
   try {
@@ -789,7 +789,7 @@
       card.classList.remove('dragging', 'no-anim');
       card.style.transform = '';
       card.parentNode.style.overflow = '';
-      cardsEls.forEach(function (el) { if (el !== card) el.style.transform = ''; });
+      cardsEls.forEach(function (el) { if (el !== card) el.parentNode.style.transform = ''; });
       if (shifts !== 0) reorderColumn(dateStr, doneStatus, id, shifts);
       renderPlan();
       setTimeout(function () { justDragged = false; }, 80);
@@ -849,12 +849,14 @@
         }
       }
       visIdx = newVis;
+      /* 让位位移加在外层容器上而不是卡片上：
+         卡片自身被 overflow:hidden 的容器裁剪，整格位移会完全移出裁剪区导致“消失” */
       cardsEls.forEach(function (el, j) {
         if (el === card) return;
         var shift = 0;
         if (j < origIdx && j >= newVis) shift = slotH;
-        else if (j > origIdx && j < newVis) shift = -slotH;
-        el.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+        else if (j > origIdx && j <= newVis) shift = -slotH;
+        el.parentNode.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
       });
     }, { passive: false });
 
